@@ -141,6 +141,7 @@ class FillerAliasGraphService:
         lexer_result: LexerResult,
         base_metal: NormalizedBaseMetal,
         expected_config_hash: str | None = None,
+        service_temp_c: int | None = None,
     ) -> RewriteGraphResult:
         """Expand filler hints across cycle-free DAG using safety-constrained beam search."""
         if expected_config_hash is not None and expected_config_hash != self._active_config_hash:
@@ -154,8 +155,16 @@ class FillerAliasGraphService:
         if not seeds and base_metal.matched:
             seeds = ["E7018"] if base_metal.yield_mpa < 440 else ["E8018-G"]
 
+        # The pipeline resolves the authoritative service temperature from the
+        # active policy version; direct callers without it keep the catalog
+        # base-metal default as the legacy heuristic input.
+        temp_signal_c = (
+            int(service_temp_c)
+            if service_temp_c is not None
+            else base_metal.default_impact_temp_c
+        )
         require_low_hydrogen = base_metal.matched and (
-            base_metal.yield_mpa >= 355 and base_metal.default_impact_temp_c <= -20
+            base_metal.yield_mpa >= 355 and temp_signal_c <= -20
         ) or any(
             (self._alias_to_spec.get(s) and self._alias_to_spec[s].hydrogen_rank >= 2)
             for s in seeds

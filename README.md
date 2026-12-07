@@ -9,7 +9,7 @@
 - `electrode_code_lexer` (M1)：AWS/GB 焊条焊丝牌号及车间俗称切词，支持全角字符、Emoji 与零宽字符下的 UTF-8 字节级 Offset 还原。
 - `base_metal_norm` (M2)：基于并查集（Union-Find）的 Q355B / Q460D / S355J2 等国内外母材别名等价类合并与代表元顺序无关归一。
 - `filler_alias_graph` (M3)：Tarjan SCC 消除焊材俗称互引环、受限束搜索阻断低氢向酸性焊条错代，并绑定灰度词典 `config_hash`。
-- `toughness_floor_gate` (M4)：`-40℃ KV2` 低温冲击功下限与扩散氢 `[H]` 上限门禁校验，输出结构化低冲击韧性阻断单，随灰度版本更新刷新阈值。
+- `toughness_floor_gate` (M4)：`-40℃ KV2` 低温冲击功下限与扩散氢 `[H]` 上限门禁校验；`-35℃` 等两档之间的温度对 KV2 门槛与氢上限按当前灰度策略相邻档线性插值（不沿用暖档、也不直接套冷档），低于焊材实测温度下限时输出 `INSUFFICIENT_LOW_TEMP_EVIDENCE` 证据不足单并停止推荐，随灰度版本更新刷新阈值与版本默认温度。
 - `arc_spec_calibrator` (M5)：最大平移稳定 LogSumExp / Softmax（`±500` logits 相对 `Decimal` 误差 `< 1e-6`）与 Helmholtz 自由能 OOD 拒识。
 - `weld_dict_rollout` (M6)：基于 SQLite WAL `BEGIN IMMEDIATE` 乐观锁的词典灰度发布、回退与熔断，并向 M3/M4/M7 广播 `config_hash` 失效。
 - `weld_audit_ledger` (M7)：全链路改写追踪落账、汇总缓存失效与原子 JSON 快照导出（`tempfile` + `os.replace`）。

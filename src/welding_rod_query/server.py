@@ -55,6 +55,23 @@ class WeldingQueryEngine:
             ledger_service=self.ledger,
         )
 
+    def _resolve_policy_default_temp(self, metal_res: object) -> int:
+        """Resolve the versioned default service temperature for a base metal.
+
+        After a grayscale rule update the catalog-derived base-metal impact
+        temperature (``default_impact_temp_c``) is no longer the fallback. The
+        active policy version's per-grade ``default_temp_c`` wins, followed by
+        the policy/profile-level default and finally ``welding_defaults.json``.
+        """
+        profile = self.toughness_gate.active_profile
+        grade_overrides = profile.grade_overrides.get(
+            getattr(metal_res, "canonical_grade", "UNKNOWN"), {}
+        )
+        grade_default = grade_overrides.get("default_temp_c") if isinstance(grade_overrides, dict) else None
+        if grade_default is not None:
+            return int(grade_default)
+        return int(profile.default_service_temp_c)
+
     def process_query(
         self,
         raw_query: str,
@@ -76,12 +93,16 @@ class WeldingQueryEngine:
             elif lex_res.detected_temp_c is not None:
                 effective_temp = int(lex_res.detected_temp_c)
             else:
-                effective_temp = metal_res.default_impact_temp_c
+                # No explicit temperature and no temperature hint in the query:
+                # use the active grayscale policy version's default, not the
+                # legacy catalog base-metal default.
+                effective_temp = self._resolve_policy_default_temp(metal_res)
 
             rewrite_res = self.alias_graph.rewrite_query(
                 lexer_result=lex_res,
                 base_metal=metal_res,
                 expected_config_hash=expected_config_hash,
+                service_temp_c=effective_temp,
             )
 
             candidate_specs = [cand.spec for cand in rewrite_res.candidates]
@@ -132,18 +153,34 @@ class WeldingQueryEngine:
                                 "probability": round(cal_cand.probability, 6),
                                 "kv2_joules": round(passed_info.actual_kv2_joules, 2),
                                 "diffusible_hydrogen_ml": round(passed_info.actual_hydrogen_ml, 2),
+                                "required_kv2_joules": round(passed_info.required_kv2_joules, 2),
+                                "max_hydrogen_ml": round(passed_info.max_hydrogen_ml, 2),
+                                "kv2_margin_joules": round(passed_info.kv2_margin_joules, 2),
+                                "hydrogen_margin_ml": round(passed_info.hydrogen_margin_ml, 2),
+                                "margin_ratio": round(passed_info.margin_ratio, 4),
                             }
                         )
+
+            evidence_gaps = [gap.to_dict() for gap in gate_res.evidence_gaps]
 
             return {
                 "trace_id": ledger_entry.trace_id,
                 "config_hash": rewrite_res.config_hash,
                 "version_tag": rewrite_res.version_tag,
                 "effective_service_temp_c": effective_temp,
+                "temp_default_source": (
+                    "request"
+                    if service_temp_c is not None
+                    else "query_text"
+                    if lex_res.detected_temp_c is not None
+                    else "active_policy_default"
+                ),
                 "lexer": lex_res.to_dict(),
                 "base_metal": metal_res.to_dict(),
                 "rewrite_graph": rewrite_res.to_dict(),
                 "toughness_gate": gate_res.to_dict(),
+                "evidence_gaps": evidence_gaps,
+                "insufficient_evidence": evidence_gaps,
                 "calibration": cal_res.to_dict(),
                 "final_recommendations": recommended_codes,
                 "ledger_entry": ledger_entry.to_dict(),

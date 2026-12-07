@@ -41,6 +41,28 @@ class FillerMetalSpec:
                 return e0 + ratio * (e1 - e0)
         return points[-1][1]
 
+    def measured_kv2_temp_bounds(self) -> tuple[int | None, int | None]:
+        """Return the coldest and warmest temperatures with measured KV2 points."""
+        if not self.impact_kv2_by_temp:
+            return None, None
+        temps = sorted(int(k) for k in self.impact_kv2_by_temp)
+        return temps[0], temps[-1]
+
+    def kv2_evidence_at_temp(self, temp_c: int) -> tuple[float, bool]:
+        """Return ``(kv2_estimate, within_measured_envelope)``.
+
+        Linear interpolation between measured points is only trusted inside the
+        measured temperature envelope. Below the coldest measured point the
+        clamped curve value is returned together with ``within=False`` so the
+        gate can reject the recommendation as evidence-insufficient instead of
+        extrapolating.
+        """
+        min_temp, max_temp = self.measured_kv2_temp_bounds()
+        if min_temp is None:
+            return 0.0, False
+        within = min_temp <= temp_c <= max_temp
+        return self.kv2_at_temp(temp_c), within
+
 
 @dataclass(frozen=True)
 class BrokenCycleRecord:

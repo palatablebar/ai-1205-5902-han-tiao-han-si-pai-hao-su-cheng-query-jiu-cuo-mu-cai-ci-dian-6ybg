@@ -37,7 +37,13 @@
 | `filler_code` | `str` | 被阻断焊材牌号 |
 | `actual_kv2_joules` / `required_kv2_joules` | `float` | 实测保证冲击功与策略要求下限（J） |
 | `actual_hydrogen_ml` / `max_hydrogen_ml` | `float` | 熔敷金属扩散氢含量与策略上限（mL/100g） |
-| `violation_codes` | `tuple[str, ...]` | 违例代码：`LOW_KV2_IMPACT_ENERGY` / `EXCESS_DIFFUSIBLE_HYDROGEN` / `NON_LOW_HYDROGEN_COATING` / `UNDERMATCHED_YIELD_STRENGTH` |
+| `violation_codes` | `tuple[str, ...]` | 违例代码：`LOW_KV2_IMPACT_ENERGY` / `EXCESS_DIFFUSIBLE_HYDROGEN` / `NON_LOW_HYDROGEN_COATING` / `UNDERMATCHED_YIELD_STRENGTH` / `INSUFFICIENT_LOW_TEMP_EVIDENCE` |
+| `message` | `str` | 人读处置说明；证据不足工单包含中文“证据不足”解释 |
+| `measured_min_temp_c` / `measured_max_temp_c` | `int \| null` | 该焊材冲击功实测温度包络（℃），仅证据缺口工单填充 |
+
+- **中间温度档位插值**：服役温度落在两个策略温度档之间（如 `-35℃` 位于 `-20℃` 暖档与 `-40℃` 冷档之间）时，`temperature_c_floors` 的 KV2 门槛与 `hydrogen_caps_by_temp` 的扩散氢上限均按相邻档线性插值，不沿用暖档值；精确命中档位时取配置原值，超出配置范围时钳制到端点档。
+- **实测下限证据门禁**：当 `service_temp_c` 低于焊材 `impact_kv2_by_temp` 的最冷实测温度点时，不允许用曲线钳制/外推值放行，生成 `INSUFFICIENT_LOW_TEMP_EVIDENCE` 阻断单与 `EvidenceGapNotice`（序列化键 `evidence_gaps` / `insufficient_evidence`），该焊材不进入 `passed` 与 `final_recommendations`。
+- **版本化默认温度**：请求未显式给温且查询文本无温度线索时，`WeldingQueryEngine` 取当前激活灰度策略 `grade_temp_overrides[grade].default_temp_c`，缺省回退 `ToughnessPolicyProfile.default_service_temp_c`（源自 `configs/welding_defaults.json` 的 `default_service_temp_c`）；母材词典中的 `default_impact_temp_c` 仅作 M2 元数据展示，不再作为查询兜底温度。
 
 ### 1.5 `CalibrationReport` (M5)
 | 字段 | 类型 | 说明 |

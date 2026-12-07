@@ -9,6 +9,10 @@
       "-40": 47.0,
       "-50": 54.0
     },
+    "hydrogen_caps_by_temp": {
+      "-20": 5.0,
+      "-40": 4.5
+    },
     "grade_temp_overrides": {
       "Q355B": {"default_temp_c": 0, "min_kv2_joules": 34.0, "max_hydrogen_ml": 25.0, "require_low_hydrogen": false},
       "Q355D": {"default_temp_c": -20, "min_kv2_joules": 34.0, "max_hydrogen_ml": 5.0, "require_low_hydrogen": true},
